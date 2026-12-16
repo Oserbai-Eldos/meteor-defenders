@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="kk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Аспан сақшылары</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #07101f;
+      color: #f3f7ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 22px;
+      background:
+        radial-gradient(ellipse at 50% 0%, #233761 0%, transparent 58%),
+        linear-gradient(160deg, #0d1830, #060b15 75%);
+    }
+
+    .game {
+      width: min(100%, 1000px);
+      border: 1px solid #53688f80;
+      border-radius: 22px;
+      overflow: hidden;
+      background: #0b1425;
+      box-shadow: 0 24px 80px #0009, 0 0 50px #4167a51c;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 18px 24px 14px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(20px, 4vw, 29px);
+      letter-spacing: .03em;
+    }
+
+    .subtitle { color: #a9bad8; font-size: 13px; margin-top: 3px; }
+
+    .stats {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .stat {
+      min-width: 116px;
+      padding: 8px 13px;
+      border: 1px solid #7188b144;
+      border-radius: 12px;
+      background: #17243b;
+      text-align: center;
+      font-size: 12px;
+      color: #b6c5de;
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 19px;
+      color: #fff;
+      line-height: 1.3;
+    }
+
+    .stat .danger { color: #ff7b70; }
+    .stat .success { color: #7ff0bd; }
+
+    .arena {
+      position: relative;
+      background: #0a1427;
+      border-block: 1px solid #50648655;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      touch-action: none;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: #050a14a8;
+      backdrop-filter: blur(5px);
+    }
+
+    .overlay[hidden] { display: none; }
+
+    .dialog {
+      width: min(100%, 430px);
+      padding: 27px;
+      border: 1px solid #93acd866;
+      border-radius: 20px;
+      background: linear-gradient(145deg, #192945f5, #101b30f5);
+      box-shadow: 0 18px 50px #0008;
+      text-align: center;
+    }
+
+    .dialog h2 { margin: 0 0 10px; font-size: 26px; }
+    .dialog p { color: #c2cde0; line-height: 1.55; margin: 0 0 20px; }
+
+    button {
+      border: 1px solid #91a7cc70;
+      color: #f6f8ff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button:focus-visible { outline: 3px solid #9de7ff; outline-offset: 3px; }
+    button:active { transform: translateY(1px); }
+
+    .primary {
+      padding: 12px 24px;
+      border: 0;
+      border-radius: 12px;
+      color: #092030;
+      background: linear-gradient(135deg, #87f2d0, #8bd8ff);
+      box-shadow: 0 6px 22px #55d9cf45;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 15px 20px 10px;
+    }
+
+    .control {
+      min-width: 145px;
+      padding: 12px 16px;
+      border-radius: 13px;
+      background: #1b2b46;
+      box-shadow: inset 0 1px #ffffff12, 0 5px 15px #0003;
+    }
+
+    .control.move { color: #d3e2ff; }
+    .control.fire {
+      min-width: 185px;
+      color: #10233a;
+      background: linear-gradient(135deg, #ffd36e, #ff9a67);
+      border: 0;
+    }
+
+    .control span { display: block; font-size: 11px; font-weight: 500; opacity: .76; }
+    .help {
+      text-align: center;
+      color: #99a9c5;
+      font-size: 12px;
+      padding: 0 15px 17px;
+    }
+
+    @media (max-width: 620px) {
+      body { padding: 10px; }
+      .game { border-radius: 16px; }
+      header { align-items: flex-start; padding: 15px; flex-direction: column; }
+      .stats { width: 100%; justify-content: stretch; }
+      .stat { flex: 1; min-width: 0; padding: 7px 8px; }
+      .controls { gap: 7px; padding-inline: 8px; }
+      .control, .control.fire { min-width: 0; flex: 1; padding: 11px 6px; font-size: 13px; }
+      .help { font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game">
+    <header>
+      <div>
+        <h1>☄️ Аспан сақшылары</h1>
+        <div class="subtitle">Үшеуі бірге қозғалады — аспанды бірге қорғаңдар!</div>
+      </div>
+      <div class="stats" aria-live="polite">
+        <div class="stat">Атылған метеорит<strong class="success" id="score">0 / 50</strong></div>
+        <div class="stat">Жерге түскені<strong class="danger" id="misses">0 / 20</strong></div>
+      </div>
+    </header>
+
+    <section class="arena" aria-label="Метеориттерден қорғану ойыны">
+      <canvas id="canvas" width="960" height="540" aria-label="Ойын алаңы"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="dialog">
+          <h2 id="messageTitle">Аспанды қорға!</h2>
+          <p id="messageText">Жебе, Сауыт және Сұлтанды бірге қозғалтып, метеориттерді атып түсір.<br><br>50 метеоритті жойсаң — жеңіс! 20 метеорит жерге түссе — жеңіліс.</p>
+          <button class="primary" id="startButton">Ойынды бастау</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="controls">
+      <button class="control move" data-move="-1">◀ Солға<span>Үшеуі бірге</span></button>
+      <button class="control fire" id="fireButton">✦ АТУ<span>Үшеуі бірдей атады</span></button>
+      <button class="control move" data-move="1">Оңға ▶<span>Үшеуі бірге</span></button>
+    </div>
+    <div class="help">Пернетақта: ← → немесе A / D — бірге қозғалу · Бос орын — ату · Телефонда батырманы басып тұрыңыз</div>
+  </main>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById("canvas");
+      const ctx = canvas.getContext("2d");
+      const scoreEl = document.getElementById("score");
+      const missesEl = document.getElementById("misses");
+      const overlay = document.getElementById("overlay");
+      const titleEl = document.getElementById("messageTitle");
+      const textEl = document.getElementById("messageText");
+      const startButton = document.getElementById("startButton");
+      const fireButton = document.getElementById("fireButton");
+      const W = canvas.width;
+      const H = canvas.height;
+      const names = ["Жебе", "Сауыт", "Сұлтан"];
+      const keys = new Set();
+      const stars = Array.from({ length: 95 }, (_, i) => ({
+        x: (i * 197 + 37) % W,
+        y: (i * 113 + 21) % 410,
+        r: (i % 3) * 0.45 + 0.55,
+        twinkle: i * 0.7
+      }));
+
+      let guards;
+      let meteors;
+      let shots;
+      let particles;
+      let score = 0;
+      let misses = 0;
+      let running = false;
+      let lastTime = 0;
+      let spawnTimer = 0;
+      let fireTimer = 0;
+      let animationFrame = 0;
+      let moveDirection = 0;
+      let firing = false;
+      let elapsed = 0;
+
+      function reset() {
+        score = 0;
+        misses = 0;
+        spawnTimer = 0.4;
+        fireTimer = 0;
+        elapsed = 0;
+        meteors = [];
+        shots = [];
+        particles = [];
+        guards = [
+          { x: W / 2 - 94, offset: -94, color: "#53d6ff", accent: "#b1f3ff" },
+          { x: W / 2, offset: 0, color: "#a889ff", accent: "#e1d7ff" },
+          { x: W / 2 + 94, offset: 94, color: "#ff9d67", accent: "#ffe0a6" }
+        ];
+        updateStats();
+      }
+
+      function updateStats() {
+        scoreEl.textContent = `${score} / 50`;
+        missesEl.textContent = `${misses} / 20`;
+      }
+
+      function startGame() {
+        cancelAnimationFrame(animationFrame);
+        reset();
+        running = true;
+        overlay.hidden = true;
+        lastTime = performance.now();
+        animationFrame = requestAnimationFrame(loop);
+      }
+
+      function endGame(won) {
+        running = false;
+        firing = false;
+        moveDirection = 0;
+        overlay.hidden = false;
+        titleEl.textContent = won ? "🏆 Сіз жеңдіңіз!" : "💥 Сіз ұтылдыңыз";
+        textEl.textContent = won
+          ? "50 метеоритті атып түсірдің! Жер аман қалды — жарайсыңдар!"
+          : "20 метеорит жерге түсіп кетті. Сақшыларды қайта бастап, аспанды қорға!";
+        startButton.textContent = "Қайта ойнау";
+      }
+
+      function shoot() {
+        if (!running || fireTimer > 0) return;
+        for (const guard of guards) {
+          shots.push({ x: guard.x, y: 430, vy: -570, color: guard.color });
+        }
+        fireTimer = 0.22;
+      }
+
+      function spawnMeteor() {
+        const radius = 15 + Math.random() * 14;
+        meteors.push({
+          x: 34 + Math.random() * (W - 68),
+          y: -radius - 6,
+          r: radius,
+          speed: 88 + Math.random() * 48 + Math.min(elapsed * 1.3, 95),
+          spin: Math.random() * Math.PI * 2,
+          rotation: (Math.random() - 0.5) * 2.4,
+          color: Math.random() > 0.5 ? "#ff8c56" : "#ffbd68"
+        });
+      }
+
+      function burst(x, y, color, count = 12) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 45 + Math.random() * 170;
+          particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: 0.35 + Math.random() * 0.45,
+            maxLife: 0.8,
+            color,
+            size: 2 + Math.random() * 3
+          });
+        }
+      }
+
+      function update(dt) {
+        elapsed += dt;
+        const groupSpeed = 360;
+        const groupCenter = guards[1].x + moveDirection * groupSpeed * dt;
+        const minCenter = 115;
+        const maxCenter = W - 115;
+        const nextCenter = Math.max(minCenter, Math.min(maxCenter, groupCenter));
+        const shift = nextCenter - guards[1].x;
+        for (const guard of guards) guard.x += shift;
+
+        fireTimer = Math.max(0, fireTimer - dt);
+        if (firing) shoot();
+
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          spawnMeteor();
+          spawnTimer = Math.max(0.42, 1.15 - elapsed * 0.004) + Math.random() * 0.32;
+        }
+
+        for (const shot of shots) shot.y += shot.vy * dt;
+        shots = shots.filter(shot => shot.y > -12);
+
+        for (const meteor of meteors) {
+          meteor.y += meteor.speed * dt;
+          meteor.spin += meteor.rotation * dt;
+        }
+
+        for (let i = meteors.length - 1; i >= 0; i--) {
+          const meteor = meteors[i];
+          const shotIndex = shots.findIndex(shot => {
+            const dx = shot.x - meteor.x;
+            const dy = shot.y - meteor.y;
+            return dx * dx + dy * dy < (meteor.r + 5) ** 2;
+          });
+          if (shotIndex !== -1) {
+            shots.splice(shotIndex, 1);
+            meteors.splice(i, 1);
+            score++;
+            burst(meteor.x, meteor.y, meteor.color, 16);
+            updateStats();
+            if (score >= 50) {
+              endGame(true);
+              return;
+            }
+          } else if (meteor.y + meteor.r >= 454) {
+            meteors.splice(i, 1);
+            misses++;
+            burst(meteor.x, 452, "#ff625c", 10);
+            updateStats();
+            if (misses >= 20) {
+              endGame(false);
+              return;
+            }
+          }
+        }
+
+        for (const particle of particles) {
+          particle.x += particle.vx * dt;
+          particle.y += particle.vy * dt;
+          particle.vy += 120 * dt;
+          particle.life -= dt;
+        }
+        particles = particles.filter(particle => particle.life > 0);
+      }
+
+      function drawBackground() {
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, "#111e3d");
+        sky.addColorStop(0.68, "#172542");
+        sky.addColorStop(1, "#24324b");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        const glow = ctx.createRadialGradient(710, 105, 10, 710, 105, 360);
+        glow.addColorStop(0, "#586caa22");
+        glow.addColorStop(1, "#586caa00");
+        ctx.fillStyle = glow;
+        ctx.fillRect(300, 0, 660, 430);
+
+        for (const star of stars) {
+          const alpha = 0.45 + Math.sin(elapsed * 1.8 + star.twinkle) * 0.22;
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = "#dce9ff";
+          ctx.beginPath();
+          ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.save();
+        ctx.fillStyle = "#c8d8ff";
+        ctx.globalAlpha = 0.82;
+        ctx.beginPath();
+        ctx.arc(790, 106, 34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#202d50";
+        ctx.beginPath();
+        ctx.arc(804, 96, 33, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.fillStyle = "#202d46";
+        ctx.beginPath();
+        ctx.moveTo(0, 408);
+        for (let x = 0; x <= W; x += 80) {
+          ctx.lineTo(x, 385 + Math.sin(x * 0.016) * 16 + Math.cos(x * 0.035) * 8);
+        }
+        ctx.lineTo(W, 460);
+        ctx.lineTo(0, 460);
+        ctx.closePath();
+        ctx.fill();
+
+        const ground = ctx.createLinearGradient(0, 450, 0, H);
+        ground.addColorStop(0, "#344b53");
+        ground.addColorStop(1, "#142d35");
+        ctx.fillStyle = ground;
+        ctx.fillRect(0, 454, W, H - 454);
+        ctx.fillStyle = "#85e0b0";
+        ctx.fillRect(0, 454, W, 3);
+        ctx.fillStyle = "#c1f3cf33";
+        for (let i = 0; i < 38; i++) {
+          const x = (i * 137 + 19) % W;
+          ctx.fillRect(x, 466 + (i % 4) * 14, 2 + i % 3, 2);
+        }
+      }
+
+      function drawMeteor(meteor) {
+        ctx.save();
+        ctx.translate(meteor.x, meteor.y);
+        ctx.rotate(meteor.spin);
+        ctx.shadowColor = "#ff744e";
+        ctx.shadowBlur = 20;
+        ctx.fillStyle = meteor.color;
+        ctx.beginPath();
+        for (let i = 0; i < 9; i++) {
+          const angle = (i / 9) * Math.PI * 2;
+          const radius = meteor.r * (i % 2 ? 0.82 : 1 + Math.sin(i * 5 + meteor.spin) * 0.09);
+          const x = Math.cos(angle) * radius;
+          const y = Math.sin(angle) * radius;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#9c452f88";
+        ctx.beginPath();
+        ctx.arc(-meteor.r * 0.25, -meteor.r * 0.16, meteor.r * 0.22, 0, Math.PI * 2);
+        ctx.arc(meteor.r * 0.32, meteor.r * 0.24, meteor.r * 0.14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawGuard(guard, index) {
+        const x = guard.x;
+        const y = 425;
+        ctx.save();
+        ctx.translate(x, y);
+
+        ctx.fillStyle = "#050b14aa";
+        ctx.beginPath();
+        ctx.ellipse(0, 28, 33, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#26374c";
+        ctx.fillRect(-15, 4, 12, 24);
+        ctx.fillRect(3, 4, 12, 24);
+        ctx.fillStyle = guard.color;
+        ctx.fillRect(-18, 24, 18, 7);
+        ctx.fillRect(2, 24, 18, 7);
+
+        ctx.fillStyle = guard.color;
+        ctx.beginPath();
+        ctx.moveTo(-24, -1);
+        ctx.lineTo(-18, -25);
+        ctx.quadraticCurveTo(0, -34, 18, -25);
+        ctx.lineTo(24, -1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = guard.accent;
+        ctx.fillRect(-3, -26, 6, 25);
+        ctx.fillStyle = "#f4cba9";
+        ctx.beginPath();
+        ctx.arc(0, -39, 13, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#29334c";
+        ctx.beginPath();
+        ctx.arc(0, -43, 14, Math.PI, Math.PI * 2);
+        ctx.lineTo(13, -38);
+        ctx.lineTo(-13, -38);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#15263e";
+        ctx.fillRect(-9, -42, 18, 5);
+        ctx.fillStyle = "#a9f3ff";
+        ctx.fillRect(-6, -41, 4, 2);
+        ctx.fillRect(3, -41, 4, 2);
+
+        ctx.strokeStyle = "#d6e5f5";
+        ctx.lineWidth = 5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-16, -18);
+        ctx.lineTo(-25, -6);
+        ctx.moveTo(16, -18);
+        ctx.lineTo(24, -10);
+        ctx.stroke();
+        ctx.strokeStyle = guard.accent;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(21, -13);
+        ctx.lineTo(26, -48);
+        ctx.stroke();
+        ctx.fillStyle = "#d9faff";
+        ctx.beginPath();
+        ctx.arc(26, -49, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#101b2cdd";
+        ctx.beginPath();
+        ctx.roundRect(-42, 34, 84, 25, 9);
+        ctx.fill();
+        ctx.strokeStyle = `${guard.color}88`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "600 14px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(names[index], 0, 47);
+        ctx.restore();
+      }
+
+      function draw() {
+        drawBackground();
+
+        for (const meteor of meteors) {
+          ctx.save();
+          ctx.globalAlpha = 0.45;
+          ctx.strokeStyle = meteor.color;
+          ctx.lineWidth = meteor.r * 0.72;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(meteor.x - 2, meteor.y - meteor.r * 0.4);
+          ctx.lineTo(meteor.x + 3, meteor.y - meteor.r * 1.65);
+          ctx.stroke();
+          ctx.restore();
+          drawMeteor(meteor);
+        }
+
+        for (const shot of shots) {
+          ctx.save();
+          ctx.shadowColor = shot.color;
+          ctx.shadowBlur = 15;
+          ctx.fillStyle = "#f8ffff";
+          ctx.beginPath();
+          ctx.roundRect(shot.x - 3, shot.y - 10, 6, 19, 3);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (const particle of particles) {
+          ctx.globalAlpha = Math.min(1, particle.life / particle.maxLife);
+          ctx.fillStyle = particle.color;
+          ctx.beginPath();
+          ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        for (let i = 0; i < guards.length; i++) drawGuard(guards[i], i);
+      }
+
+      function loop(now) {
+        if (!running) return;
+        const dt = Math.min((now - lastTime) / 1000, 0.04);
+        lastTime = now;
+        update(dt);
+        draw();
+        if (running) animationFrame = requestAnimationFrame(loop);
+      }
+
+      function setMove(direction, active) {
+        if (active) moveDirection = direction;
+        else if (moveDirection === direction) moveDirection = 0;
+      }
+
+      document.querySelectorAll("[data-move]").forEach(button => {
+        const direction = Number(button.dataset.move);
+        button.addEventListener("pointerdown", event => {
+          event.preventDefault();
+          button.setPointerCapture(event.pointerId);
+          setMove(direction, true);
+        });
+        const stop = () => setMove(direction, false);
+        button.addEventListener("pointerup", stop);
+        button.addEventListener("pointercancel", stop);
+        button.addEventListener("lostpointercapture", stop);
+      });
+
+      fireButton.addEventListener("pointerdown", event => {
+        event.preventDefault();
+        firing = true;
+        shoot();
+      });
+      for (const eventName of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        fireButton.addEventListener(eventName, () => { firing = false; });
+      }
+      fireButton.addEventListener("pointerdown", event => {
+        fireButton.setPointerCapture(event.pointerId);
+      });
+
+      document.addEventListener("keydown", event => {
+        const key = event.key.toLowerCase();
+        if (["arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
+        keys.add(key);
+        if (key === "arrowleft" || key === "a") moveDirection = -1;
+        if (key === "arrowright" || key === "d") moveDirection = 1;
+        if (key === " ") {
+          firing = true;
+          shoot();
+        }
+      });
+      document.addEventListener("keyup", event => {
+        const key = event.key.toLowerCase();
+        keys.delete(key);
+        if ((key === "arrowleft" || key === "a") && moveDirection === -1) moveDirection = 0;
+        if ((key === "arrowright" || key === "d") && moveDirection === 1) moveDirection = 0;
+        if (key === " ") firing = false;
+      });
+      window.addEventListener("blur", () => {
+        keys.clear();
+        moveDirection = 0;
+        firing = false;
+      });
+      startButton.addEventListener("click", startGame);
+
+      reset();
+      draw();
+    })();
+  </script>
+</body>
+</html>
